@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>일필휘지</title>
+<meta name="description" content="손가락으로 획을 그어 요괴를 베는 수묵화풍 액션 게임. 벤 자리마다 꽃이 피어 사계절 산수화가 완성됩니다.">
+<meta property="og:title" content="일필휘지">
+<meta property="og:description" content="한 획으로 요괴를 베고, 벤 자리에 꽃을 피우세요.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#8cc9bb">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="preload" href="fonts/dokdo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
+<style>
+@font-face{font-family:"East Sea Dokdo";src:url(fonts/dokdo.woff2) format("woff2");font-display:swap;size-adjust:135%;unicode-range:U+1100-11FF,U+3130-318F,U+AC00-D7A3}
+@font-face{font-family:"East Sea Dokdo";src:url(fonts/dokdo-latin.woff2) format("woff2");font-display:swap;size-adjust:135%;unicode-range:U+0-2FF}
+/* 한지·먹·주홍. 색은 계절(장)이 정하고 화면 테마와 무관하게 하나로 고정 */
+:root{color-scheme:light;--ink:#1c1a1e;--paper:#f7ead0;--red:#d3301f;--teal:#8cc9bb;--brush:"East Sea Dokdo","Nanum Brush Script",cursive;--body:"Gowun Batang","Apple SD Gothic Neo","Noto Sans KR",serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--teal);color:var(--ink);font:16px/1.5 var(--body);overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:700 17px/1.2 var(--body);color:var(--ink);background:none;border:0;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+[hidden]{display:none!important}
+.layer{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.main{background:var(--red);color:#fff6e4;padding:14px 26px;border-radius:3px 9px 4px 8px;font-size:19px}
+.main:active,.sub:active{transform:translateY(2px)}
+.sub{padding:10px 16px;border-bottom:2px solid currentColor}
+h1,h2{font-family:var(--brush);font-weight:400;margin:0;line-height:1}
+.fade{animation:fade .35s ease-out}
+@keyframes fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="게임 화면"></canvas>
+
+<style>
+#title{display:flex;flex-direction:column;justify-content:space-between;padding:22px 24px 26px;pointer-events:none;overflow:hidden}
+#title>*{pointer-events:auto}
+#title h1{font-size:min(31vw,19vh,176px);line-height:1;pointer-events:none;margin-top:3vh}
+#title h1 span{display:block}
+#title h1 span+span{margin-left:.55em}
+#title .lead{margin:10px 0 0;max-width:15em;font-weight:700}
+#title .acts{display:grid;gap:8px;width:min(100%,360px);margin:0 auto;color:#fff6e4}
+#title .row{display:flex;justify-content:space-between;gap:4px}
+#title .row button{color:#fff6e4;font-size:16px;padding:0 6px}
+#share{position:absolute;right:16px;top:14px}
+</style>
+<section id="title" class="layer">
+  <div>
+    <h1><span>일필</span><span>휘지</span></h1>
+  </div>
+  <div class="acts">
+    <button id="resume" class="main" style="background:#fff6e4;color:#1c1a1e" hidden>이어서 그리기</button>
+    <button id="start" class="main">붓을 든다</button>
+    <div class="row">
+      <button id="bScores">순위</button><button id="bHow">겨루는 법</button><button id="bMute">소리 켬</button>
+    </div>
+  </div>
+</section>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;color:var(--hud,#1c1a1e);padding:10px 14px}
+#hud .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#hp{display:flex;flex-wrap:wrap;gap:3px;max-width:205px;padding-top:6px}
+#hp svg{width:22px;height:22px}
+#score{font:400 38px/1 var(--brush);text-align:right}
+#mult{font-weight:700;font-size:15px;text-align:right}
+#bPause{pointer-events:auto;color:inherit;width:44px;display:grid;place-items:center;margin:-2px -8px 0 0}
+#stage{font-weight:700;font-size:15px}
+#boss{margin:6px auto 0;max-width:420px;text-align:center;font:400 26px/1 var(--brush)}
+#boss div{height:9px;margin-top:4px;border:2px solid currentColor;border-radius:6px 3px 7px 2px;overflow:hidden}
+#boss i{display:block;height:100%;background:var(--red);width:100%;transition:width .2s}
+#banner{position:fixed;left:0;right:0;top:27%;text-align:center;pointer-events:none;font:400 64px/1 var(--brush)}
+#banner small{display:block;font:700 17px/1.5 var(--body);margin-top:8px}
+#banner.show{animation:ban 1.7s ease-out both}
+@keyframes ban{0%{opacity:0;transform:scale(1.25)}14%,72%{opacity:1;transform:none}100%{opacity:0}}
+#tip{position:fixed;left:16px;right:16px;bottom:28px;text-align:center;font-weight:700;font-size:18px;pointer-events:none}
+#tip span{display:inline-block;background:var(--ink);color:#fff6e4;padding:9px 16px;border-radius:4px 10px 5px 9px}
+</style>
+<section id="hud" hidden>
+  <div class="top">
+    <div><div id="stage"></div><div id="hp"></div></div>
+    <div style="display:flex;gap:6px"><div><div id="score">0</div><div id="mult"></div></div>
+    <button id="bPause" aria-label="일시정지"><svg width="20" height="22" viewBox="0 0 20 22"><path d="M4 2q1 9 0 18M15 2q-1 9 0 18" stroke="currentColor" stroke-width="5" stroke-linecap="round" fill="none"/></svg></button></div>
+  </div>
+  <div id="boss" hidden><span id="bossN"></span><div><i id="bossB"></i></div></div>
+</section>
+<div id="banner" hidden></div>
+<div id="tip" hidden><span></span></div>
+
+<style>
+.dim{background:#1c1a1ec7;display:grid;align-content:safe center;justify-items:center;padding:24px 16px;gap:14px;color:#fff6e4}
+.dim h2{font-size:52px;text-align:center}
+.dim p{margin:0;text-align:center;max-width:24em}
+.dim .sub{color:#fff6e4}
+.scroll{background:var(--paper);color:var(--ink);width:min(100%,440px);padding:20px 18px;border-top:12px solid #7b3322;border-bottom:12px solid #7b3322;display:grid;gap:12px}
+.scroll .sub{color:var(--ink)}
+.scroll h2{font-size:44px}
+.scroll p{text-align:start}
+#cards{display:grid;gap:10px;width:min(100%,440px)}
+.card{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:center;text-align:start;background:var(--paper);padding:12px 14px;border-radius:4px 10px 5px 12px;color:var(--ink);font-weight:400;min-height:92px}
+.card:active{transform:scale(.98)}
+.card b{display:block;font:400 32px/1 var(--brush);margin-bottom:4px}
+.card span{font-size:16px;line-height:1.4}
+.card em{font-family:var(--body);font-style:normal;color:#b3230f;font-weight:700;font-size:14px;margin-left:8px}
+.card svg{width:64px;height:64px;color:var(--ink)}
+#owned{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:15px;max-width:440px}
+.btns{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:center;align-items:center}
+.pickrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pickrow button{border:2px solid var(--ink);border-radius:4px 9px 5px 8px;padding:8px 4px;font-size:16px}
+.pickrow button small{display:block;font-weight:400;font-size:13px;line-height:1.3;margin-top:3px}
+.pickrow button[aria-pressed=true]{background:var(--ink);color:#fff6e4}
+.pickrow button:disabled{opacity:.5;border-style:dashed;cursor:default}
+#screen{width:min(100%,620px);display:block;background:#7b3322}
+#stats{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 22px}
+#stats div{text-align:center}
+#stats b{font:400 40px/1 var(--brush);display:block;text-align:center}
+#stats span{font-size:15px;text-align:center}
+#nameRow{display:flex;gap:8px;width:min(100%,360px)}
+#nameRow input{flex:1;font:16px var(--body);padding:10px 12px;border:0;border-radius:4px;background:#fff6e4;color:var(--ink);min-height:44px;-webkit-user-select:text;user-select:text}
+#nameRow button{background:#fff6e4;padding:0 14px;border-radius:4px}
+#list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+#list li{display:grid;grid-template-columns:34px 1fr auto;gap:8px;padding:7px 0;border-bottom:1px solid #1c1a1e33;align-items:baseline}
+#list b{font:400 28px/1 var(--brush)}
+#list small{font-size:14px;display:block}
+.how{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center}
+.how svg{width:76px;height:64px}
+</style>
+<section id="setup" class="layer dim fade" hidden><div class="scroll">
+  <h2>채비</h2>
+  <div><b>붓</b><div class="pickrow" id="brushes"></div></div>
+  <div><b>난이도</b><div class="pickrow" id="diffs"></div></div>
+  <div class="btns"><button id="go" class="main">그림 속으로</button><button class="sub" data-home>뒤로</button></div>
+</div></section>
+
+<section id="pick" class="layer dim fade" hidden>
+  <h2>비급을 고르세요</h2>
+  <div id="cards"></div>
+  <button id="reroll" class="sub"></button>
+  <div id="owned"></div>
+</section>
+
+<section id="pause" class="layer dim fade" hidden>
+  <h2>잠시 붓을 멈춤</h2>
+  <div id="owned2" style="max-width:440px;text-align:center"></div>
+  <button id="cont" class="main">계속</button>
+  <div class="btns"><button id="pMute" class="sub">소리 켬</button><button id="quit" class="sub">처음 화면으로</button></div>
+  <p style="font-size:15px">나가도 이번 판은 현재 막 처음부터 이어집니다.</p>
+</section>
+
+<section id="over" class="layer dim fade" hidden>
+  <h2 id="overT"></h2>
+  <canvas id="screen" width="1240" height="700" aria-label="내가 그린 사계 병풍"></canvas>
+  <div id="stats"></div>
+  <p id="overP"></p>
+  <div id="nameRow" hidden><input id="name" maxlength="10" placeholder="순위에 올릴 이름" autocomplete="off"><button id="send">올리기</button></div>
+  <button id="again" class="main">다시 그리기</button>
+  <div class="btns"><button id="save" class="sub" hidden>병풍 저장</button><button class="sub" data-home>처음 화면으로</button></div>
+</section>
+
+<section id="how" class="layer dim fade" hidden><div class="scroll">
+  <h2>겨루는 법</h2>
+  <div class="how"><svg viewBox="0 0 76 64"><path d="M6 52Q30 4 70 20" stroke="#1c1a1e" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="6" cy="52" r="5" fill="#d3301f"/></svg><p><b>한 획 베기.</b> 화면에 선을 그으면 시간이 느려집니다. 손을 떼면 선을 따라 벱니다. 베는 동안은 다치지 않습니다.</p></div>
+  <div class="how"><svg viewBox="0 0 76 64"><ellipse cx="38" cy="32" rx="28" ry="23" stroke="#d3301f" stroke-width="6" fill="#d3301f33"/><circle cx="32" cy="33" r="7"/><circle cx="46" cy="28" r="6"/></svg><p><b>봉인.</b> 적을 빙 둘러 그리면 안쪽 전부가 두 배로 다칩니다. 돌장승의 갑옷은 봉인으로만 한 번에 깨집니다.</p></div>
+  <div class="how"><svg viewBox="0 0 76 64"><path d="M10 40a28 28 0 0 1 56 0" stroke="#1c1a1e" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M10 40a28 28 0 0 1 20 -26" stroke="#d3301f" stroke-width="8" fill="none" stroke-linecap="round"/></svg><p><b>먹물.</b> 검객을 두른 고리가 남은 먹입니다. 먹만큼만 길게 그을 수 있고, 적을 베면 조금 돌아옵니다.</p></div>
+  <div class="how"><svg viewBox="0 0 76 64"><g fill="#1c1a1e"><circle cx="14" cy="42" r="8"/><circle cx="38" cy="32" r="8"/><circle cx="62" cy="22" r="8"/></g><path d="M2 50L74 14" stroke="#d3301f" stroke-width="4"/></svg><p><b>연참.</b> 한 획에 여럿을 벨수록 점수가 크게 오르고, 맞지 않고 버티면 배율이 5배까지 쌓입니다.</p></div>
+  <button class="main" data-home>알겠다</button>
+</div></section>
+
+<section id="scores" class="layer dim fade" hidden><div class="scroll">
+  <h2>명인록</h2>
+  <p id="mine"></p>
+  <ol id="list"></ol>
+  <button class="main" data-home>닫기</button>
+</div></section>
+
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
